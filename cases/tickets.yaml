@@ -1,0 +1,24 @@
+- name: 工单查询成功
+  steps:
+    - path: /tickets/TK-1001
+      assert:
+        - {path: '$.ticket_id', value: TK-1001}
+        - {path: '$.status', value: repairing}
+      extract: {ticket_id: '$.ticket_id'}
+    - path: '/tickets/{{ ticket_id }}'
+      assert:
+        - {path: '$.product', value: Aurora A1}
+- name: 工单不存在
+  steps:
+    - path: /tickets/TK-MISSING
+      status: 404
+      assert:
+        - {path: '$.error', value: ticket not found}
+- name: 工单服务故障
+  steps:
+    - path: /tickets/TK-500
+      status: 500
+- name: 缺少工单号
+  steps:
+    - path: /tickets
+      status: 400

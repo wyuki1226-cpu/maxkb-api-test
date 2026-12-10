@@ -1,0 +1,11 @@
+- name: 产品保修政策
+  steps:
+    - question: Aurora A1 的保修期限是多少？请给出资料名称。
+      contains: ['24', 'Aurora A1', '保修政策v2']
+    - question: 刚才这个型号应该如何申请维修？
+      contains: ['工单']
+- name: 知识库无答案
+  steps:
+    - question: Aurora A9 的电池容量是多少？
+      contains: ['无法']
+      not_contains: ['5000mAh']

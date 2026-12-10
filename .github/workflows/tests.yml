@@ -1,0 +1,55 @@
+name: API tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: mock or live (requires configured test environment)
+        type: choice
+        options: [mock, live]
+        default: mock
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Framework and Mock smoke tests
+        if: github.event_name != 'workflow_dispatch' || inputs.suite == 'mock'
+        run: pytest -m 'not live' --alluredir=reports/allure-results --junitxml=reports/junit.xml
+      - name: Configured MaxKB regression
+        if: github.event_name == 'workflow_dispatch' && inputs.suite == 'live'
+        env:
+          MAXKB_BASE_URL: ${{ secrets.MAXKB_BASE_URL }}
+          MAXKB_CHAT_KEY: ${{ secrets.MAXKB_CHAT_KEY }}
+          MAXKB_ADMIN_TOKEN: ${{ secrets.MAXKB_ADMIN_TOKEN }}
+          MAXKB_KNOWLEDGE_ID: ${{ secrets.MAXKB_KNOWLEDGE_ID }}
+          MAXKB_DB_DSN: ${{ secrets.MAXKB_DB_DSN }}
+          MAXKB_ALLOW_WRITES: '1'
+        run: |
+          test -n "$MAXKB_BASE_URL" && test -n "$MAXKB_CHAT_KEY" && test -n "$MAXKB_ADMIN_TOKEN" && test -n "$MAXKB_KNOWLEDGE_ID" && test -n "$MAXKB_DB_DSN"
+          pytest tests/test_live.py -k document_revision --alluredir=reports/allure-results --junitxml=reports/junit.xml
+      - uses: actions/setup-java@v4
+        if: always()
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate Allure HTML
+        if: always()
+        run: |
+          npm install --global allure-commandline@2.34.1
+          allure generate reports/allure-results --clean -o reports/allure-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: reports/
+          retention-days: 7
