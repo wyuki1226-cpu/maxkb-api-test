@@ -9,6 +9,7 @@ from practice.knowledge_api import (
     delete_knowledge,
     split_document,
     batch_create_documents,
+    hit_test,
 )
 from uuid import uuid4
 from practice.waiting import wait_document_ready
@@ -192,7 +193,8 @@ def test_create_knowledge(authorization, temporary_knowledge):
     assert actual["embedding_model_id"] == expected["embedding_model_id"]
 
 
-def test_upload_document(authorization, temporary_knowledge):
+@pytest.fixture
+def uploaded_document(authorization, temporary_knowledge):
     knowledge_id = temporary_knowledge["id"]
     config = TEST_DATA["upload_document"]
 
@@ -250,10 +252,60 @@ def test_upload_document(authorization, temporary_knowledge):
     )
 
     # 第四步：检查文件、知识库归属和分段数量
-    assert document["name"] == file_path.name
-    assert document["knowledge_id"] == knowledge_id
+    return {
+        "knowledge_id": knowledge_id,
+        "document_id": document_id,
+        "document": document,
+        "parsed": parsed,
+    }
+
+
+
+def test_upload_document(uploaded_document):
+    data = uploaded_document
+    document = data["document"]
+    parsed = data["parsed"]
+
+    assert document["id"] == data["document_id"]
+    assert document["name"] == parsed["name"]
+    assert document["knowledge_id"] == data["knowledge_id"]
     assert document["is_active"] is True
     assert document["paragraph_count"] == len(parsed["content"])
     assert document["meta"]["source_file_id"] == parsed["source_file_id"]
 
-    print(f"上传及向量化校验通过，文档 ID：{document_id}")
+    print(f"上传校验通过，文档 ID：{document['id']}")
+
+
+def test_knowledge_retrieval(authorization, uploaded_document):
+    data = uploaded_document
+    config = TEST_DATA["retrieval"]
+
+    response = hit_test(
+        authorization,
+        data["knowledge_id"],
+        config,
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+
+    hits = result["data"]
+    assert isinstance(hits, list)
+    assert 1 <= len(hits) <= config["top_number"], (
+        f"召回数量异常：{len(hits)}"
+    )
+
+    for hit in hits:
+        assert hit["knowledge_id"] == data["knowledge_id"]
+        assert hit["document_id"] == data["document_id"]
+        assert hit["document_name"] == data["parsed"]["name"]
+        assert hit["is_active"] is True
+        assert hit["similarity"] >= config["similarity"]
+
+    expected_text = TEST_DATA["upload_document"]["expected_text"]
+    assert any(expected_text in hit["content"] for hit in hits), (
+        f"召回内容中没有找到：{expected_text}"
+    )
+
+    print(f"检索校验通过，命中 {len(hits)} 个分段")

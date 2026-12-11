@@ -84,3 +84,12 @@ def get_document_detail(
         headers={"Authorization": authorization},
         timeout=timeout,
     )
+
+
+def hit_test(authorization, knowledge_id, payload):
+    return requests.post(
+        f"{KNOWLEDGE_URL}/{knowledge_id}/hit_test",
+        json=payload,
+        headers={"Authorization": authorization},
+        timeout=30,
+    )

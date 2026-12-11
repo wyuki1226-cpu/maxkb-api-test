@@ -16,3 +16,10 @@ upload_document:
   expected_text: "12个月"
   timeout: 120
   interval: 2
+
+
+retrieval:
+  query_text: "Aurora A1 的保修期是多久？"
+  similarity: 0.6
+  top_number: 5
+  search_mode: "embedding"
