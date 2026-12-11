@@ -28,3 +28,28 @@ def get_document_list(authorization, knowledge_id):
         headers={"Authorization": authorization},
         timeout=15,
     )
+
+
+def create_knowledge(authorization, payload):
+    return requests.post(
+        f"{KNOWLEDGE_URL}/base",
+        json=payload,
+        headers={"Authorization": authorization},
+        timeout=15,
+    )
+
+
+def get_knowledge_detail(authorization, knowledge_id):
+    return requests.get(
+        f"{KNOWLEDGE_URL}/{knowledge_id}",
+        headers={"Authorization": authorization},
+        timeout=15,
+    )
+
+
+def delete_knowledge(authorization, knowledge_id):
+    return requests.delete(
+        f"{KNOWLEDGE_URL}/{knowledge_id}",
+        headers={"Authorization": authorization},
+        timeout=15,
+    )

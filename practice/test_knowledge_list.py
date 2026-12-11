@@ -4,7 +4,11 @@ from jsonpath_ng.ext import parse
 from practice.knowledge_api import (
     get_knowledge_list,
     get_document_list,
+    create_knowledge,
+    get_knowledge_detail,
+    delete_knowledge,
 )
+from uuid import uuid4
 
 import yaml
 import requests
@@ -70,6 +74,39 @@ def test_knowledge_list(authorization):
 
     print("返回的知识库：", names)
 
+
+@pytest.fixture
+def temporary_knowledge(authorization):
+    payload = TEST_DATA["knowledge_template"].copy()
+    payload["name"] = f"{payload['name']}-{uuid4().hex[:8]}"
+
+    response = create_knowledge(authorization, payload)
+    assert response.status_code == 200, "创建接口 HTTP 状态异常"
+
+    result = response.json()
+    assert result["code"] == 200, (
+        f"创建知识库失败：{result.get('message')}"
+    )
+
+    knowledge_id = result["data"]["id"]
+    assert knowledge_id, "创建响应没有返回知识库 ID"
+
+    print(f"已创建：{payload['name']}，ID：{knowledge_id}")
+
+    try:
+        yield {"id": knowledge_id, "payload": payload}
+    finally:
+        response = delete_knowledge(authorization, knowledge_id)
+        assert response.status_code == 200, "清理接口 HTTP 状态异常"
+
+        result = response.json()
+        assert result["code"] == 200, (
+            f"清理知识库失败：{result.get('message')}"
+        )
+        assert result["data"] is True, "删除接口未确认成功"
+
+        print(f"已清理：{knowledge_id}")
+
 @pytest.mark.parametrize("page_size", TEST_DATA["page_sizes"])
 def test_knowledge_pagination(authorization, page_size):
     response = get_knowledge_list(authorization, page_size=page_size)
@@ -130,3 +167,23 @@ def test_knowledge_documents(authorization):
         f"文档：{document['name']}，"
         f"分段数：{document['paragraph_count']}"
     )
+
+
+def test_create_knowledge(authorization, temporary_knowledge):
+    response = get_knowledge_detail(
+        authorization,
+        temporary_knowledge["id"],
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+
+    actual = result["data"]
+    expected = temporary_knowledge["payload"]
+
+    assert actual["id"] == temporary_knowledge["id"]
+    assert actual["name"] == expected["name"]
+    assert actual["desc"] == expected["desc"]
+    assert actual["folder_id"] == expected["folder_id"]
+    assert actual["embedding_model_id"] == expected["embedding_model_id"]

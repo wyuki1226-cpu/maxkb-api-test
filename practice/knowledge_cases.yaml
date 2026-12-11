@@ -3,3 +3,9 @@ page_sizes:
   - 5
   - 10
   - 30
+
+knowledge_template:
+  name: "接口自动化"
+  folder_id: "default"
+  desc: "自动化用例创建并清理的临时知识库"
+  embedding_model_id: "42f63a3d-427e-11ef-b3ec-a8a1595801ab"
