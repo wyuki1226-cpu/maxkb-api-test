@@ -7,8 +7,11 @@ from practice.knowledge_api import (
     create_knowledge,
     get_knowledge_detail,
     delete_knowledge,
+    split_document,
+    batch_create_documents,
 )
 from uuid import uuid4
+from practice.waiting import wait_document_ready
 
 import yaml
 import requests
@@ -187,3 +190,70 @@ def test_create_knowledge(authorization, temporary_knowledge):
     assert actual["desc"] == expected["desc"]
     assert actual["folder_id"] == expected["folder_id"]
     assert actual["embedding_model_id"] == expected["embedding_model_id"]
+
+
+def test_upload_document(authorization, temporary_knowledge):
+    knowledge_id = temporary_knowledge["id"]
+    config = TEST_DATA["upload_document"]
+
+    project_root = Path(__file__).resolve().parent.parent
+    file_path = project_root / config["file_path"]
+    assert file_path.is_file(), f"测试文件不存在：{file_path}"
+
+    # 第一步：上传文件，取得解析结果
+    response = split_document(
+        authorization, knowledge_id, file_path
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+
+    assert len(result["data"]) == 1, "应解析出一个文件"
+    parsed = result["data"][0]
+
+    assert parsed["name"] == file_path.name
+    assert parsed["source_file_id"], "缺少原始文件 ID"
+    assert parsed["content"], "没有解析出分段"
+
+    parsed_text = "\n".join(
+        paragraph["content"] for paragraph in parsed["content"]
+    )
+    assert config["expected_text"] in parsed_text
+
+    # 第二步：content 转成 paragraphs，携带本次文件 ID 入库
+    payload = [{
+        "name": parsed["name"],
+        "paragraphs": parsed["content"],
+        "source_file_id": parsed["source_file_id"],
+    }]
+
+    response = batch_create_documents(
+        authorization, knowledge_id, payload
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+    assert len(result["data"]) == 1, "应创建一个文档"
+
+    document_id = result["data"][0]["id"]
+    assert document_id, "入库响应没有返回文档 ID"
+
+    # 第三步：按新文档 ID 查询，等待向量化成功
+    document = wait_document_ready(
+        authorization,
+        knowledge_id,
+        document_id,
+        timeout=config["timeout"],
+        interval=config["interval"],
+    )
+
+    # 第四步：检查文件、知识库归属和分段数量
+    assert document["name"] == file_path.name
+    assert document["knowledge_id"] == knowledge_id
+    assert document["is_active"] is True
+    assert document["paragraph_count"] == len(parsed["content"])
+    assert document["meta"]["source_file_id"] == parsed["source_file_id"]
+
+    print(f"上传及向量化校验通过，文档 ID：{document_id}")

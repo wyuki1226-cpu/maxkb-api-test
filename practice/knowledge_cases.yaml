@@ -9,3 +9,10 @@ knowledge_template:
   folder_id: "default"
   desc: "自动化用例创建并清理的临时知识库"
   embedding_model_id: "42f63a3d-427e-11ef-b3ec-a8a1595801ab"
+
+
+upload_document:
+  file_path: "testdata/warranty_v1.md"
+  expected_text: "12个月"
+  timeout: 120
+  interval: 2
