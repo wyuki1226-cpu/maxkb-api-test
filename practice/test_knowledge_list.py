@@ -1,6 +1,10 @@
 from pathlib import Path
 from getpass import getpass
 from jsonpath_ng.ext import parse
+from practice.knowledge_api import (
+    get_knowledge_list,
+    get_document_list,
+)
 
 import yaml
 import requests
@@ -44,15 +48,7 @@ def authorization():
 
 def test_knowledge_list(authorization):
 
-    response = requests.get(
-        "http://localhost:8080/admin/api/workspace/default/knowledge/1/30",
-        params={
-            "folder_id": "default",
-            "scope": "WORKSPACE",
-        },
-        headers={"Authorization": authorization},
-        timeout=15,
-    )
+    response = get_knowledge_list(authorization)
 
     # 第一层：HTTP 请求是否成功
     assert response.status_code == 200, (
@@ -76,15 +72,7 @@ def test_knowledge_list(authorization):
 
 @pytest.mark.parametrize("page_size", TEST_DATA["page_sizes"])
 def test_knowledge_pagination(authorization, page_size):
-    response = requests.get(
-        f"http://localhost:8080/admin/api/workspace/default/knowledge/1/{page_size}",
-        params={
-            "folder_id": "default",
-            "scope": "WORKSPACE",
-        },
-        headers={"Authorization": authorization},
-        timeout=15,
-    )
+    response = get_knowledge_list(authorization, page_size=page_size)
 
     assert response.status_code == 200
 
@@ -99,18 +87,10 @@ def test_knowledge_pagination(authorization, page_size):
 
 
 def test_knowledge_documents(authorization):
-    base_url = (
-        "http://localhost:8080/admin/api/workspace/default/knowledge"
-    )
-    headers = {"Authorization": authorization}
+    
 
     # 第一步：查询知识库列表
-    response = requests.get(
-        f"{base_url}/1/30",
-        params={"folder_id": "default", "scope": "WORKSPACE"},
-        headers=headers,
-        timeout=15,
-    )
+    response = get_knowledge_list(authorization)
     assert response.status_code == 200
 
     result = response.json()
@@ -127,12 +107,7 @@ def test_knowledge_documents(authorization):
     knowledge_id = matches[0].value
 
     # 第三步：将提取的 ID 放入文档列表接口 URL
-    response = requests.get(
-        f"{base_url}/{knowledge_id}/document/1/10",
-        params={"order_by": "", "folder_id": "default"},
-        headers=headers,
-        timeout=15,
-    )
+    response = get_document_list(authorization, knowledge_id)
     assert response.status_code == 200
 
     result = response.json()
