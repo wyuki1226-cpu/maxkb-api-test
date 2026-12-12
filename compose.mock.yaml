@@ -7,6 +7,8 @@ services:
     image: maxkb-api-test/ticket-mock:local
     container_name: maxkb-ticket-mock
     restart: unless-stopped
+    environment:
+      TICKET_TIMEOUT_SECONDS: "3"
     ports:
       - "127.0.0.1:9002:9001"
     networks:

@@ -107,3 +107,12 @@ ticket_tool:
       contains_any: ["工单号", "工单编号"]
       not_match:
         - '\bTK-[A-Z0-9]+\b'
+
+    - name: "timeout"
+      ticket_id: "TK-TIMEOUT"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "timeout"
+      contains_any: ["超时", "稍后重试", "稍后再试"]
+      not_contains: ["维修中"]
