@@ -30,3 +30,14 @@ revision_document:
   expected_text: "24个月"
   timeout: 120
   interval: 2
+
+
+chat:
+  application_id: "01a26405-880a-7841-b651-730f6503fd0e"
+  question: "Aurora A1 的保修期是多久？"
+  contains:
+    - "Aurora A1"
+    - "12个月"
+  not_contains:
+    - "24个月"
+  read_timeout: 180

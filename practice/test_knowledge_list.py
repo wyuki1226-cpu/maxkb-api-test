@@ -1,5 +1,4 @@
 from pathlib import Path
-from getpass import getpass
 from jsonpath_ng.ext import parse
 from practice.knowledge_api import (
     get_knowledge_list,
@@ -18,43 +17,12 @@ from practice.waiting import wait_document_ready
 from practice.database_reader import read_document_from_db
 
 import yaml
-import requests
 import pytest
 
 
 DATA_FILE = Path(__file__).with_name("knowledge_cases.yaml")
 TEST_DATA = yaml.safe_load(DATA_FILE.read_text(encoding="utf-8"))
 
-@pytest.fixture(scope="module")
-def authorization():
-    username = input(
-        "请输入 MaxKB 用户名（回车默认 admin）："
-    ).strip() or "admin"
-    password = getpass("请输入 MaxKB 登录密码（输入不显示）：")
-
-    response = requests.post(
-        "http://localhost:8080/admin/api/user/login",
-        json={
-            "username": username,
-            "password": password,
-        },
-        timeout=15,
-    )
-
-    assert response.status_code == 200, (
-        f"登录 HTTP 状态异常：{response.status_code}"
-    )
-
-    result = response.json()
-    assert result["code"] == 200, (
-        f"登录失败：{result.get('message')}"
-    )
-
-    token = result["data"]["token"]
-    assert isinstance(token, str) and token, "登录未返回有效 Token"
-
-    print("登录成功，已获取鉴权凭据")
-    return f"Bearer {token}"
 
 
 def test_knowledge_list(authorization):
