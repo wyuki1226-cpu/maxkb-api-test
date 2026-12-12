@@ -93,3 +93,14 @@ def hit_test(authorization, knowledge_id, payload):
         headers={"Authorization": authorization},
         timeout=30,
     )
+
+
+def set_document_active(
+    authorization, knowledge_id, document_id, is_active
+):
+    return requests.put(
+        f"{KNOWLEDGE_URL}/{knowledge_id}/document/{document_id}",
+        json={"is_active": is_active},
+        headers={"Authorization": authorization},
+        timeout=15,
+    )

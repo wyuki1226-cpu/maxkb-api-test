@@ -10,6 +10,8 @@ from practice.knowledge_api import (
     split_document,
     batch_create_documents,
     hit_test,
+    get_document_detail,
+    set_document_active,
 )
 from uuid import uuid4
 from practice.waiting import wait_document_ready
@@ -193,10 +195,7 @@ def test_create_knowledge(authorization, temporary_knowledge):
     assert actual["embedding_model_id"] == expected["embedding_model_id"]
 
 
-@pytest.fixture
-def uploaded_document(authorization, temporary_knowledge):
-    knowledge_id = temporary_knowledge["id"]
-    config = TEST_DATA["upload_document"]
+def upload_and_wait(authorization, knowledge_id, config):
 
     project_root = Path(__file__).resolve().parent.parent
     file_path = project_root / config["file_path"]
@@ -260,6 +259,14 @@ def uploaded_document(authorization, temporary_knowledge):
     }
 
 
+@pytest.fixture
+def uploaded_document(authorization, temporary_knowledge):
+    return upload_and_wait(
+        authorization,
+        temporary_knowledge["id"],
+        TEST_DATA["upload_document"],
+    )
+
 
 def test_upload_document(uploaded_document):
     data = uploaded_document
@@ -309,3 +316,88 @@ def test_knowledge_retrieval(authorization, uploaded_document):
     )
 
     print(f"检索校验通过，命中 {len(hits)} 个分段")
+
+
+def test_policy_revision(authorization, uploaded_document):
+    old = uploaded_document
+    knowledge_id = old["knowledge_id"]
+    query = TEST_DATA["retrieval"]
+    old_text = TEST_DATA["upload_document"]["expected_text"]
+    new_config = TEST_DATA["revision_document"]
+
+    # 第一步：确认更新前，检索命中旧文档
+    response = hit_test(authorization, knowledge_id, query)
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+
+    before_hits = result["data"]
+    assert before_hits, "更新前应能命中旧文档"
+    assert all(
+        hit["document_id"] == old["document_id"]
+        for hit in before_hits
+    )
+    assert any(
+        old_text in hit["content"] for hit in before_hits
+    )
+
+    # 第二步：在同一个知识库中上传新版文档
+    new = upload_and_wait(
+        authorization, knowledge_id, new_config
+    )
+    assert new["document_id"] != old["document_id"]
+    assert new["document"]["is_active"] is True
+
+    # 第三步：停用本次创建的旧文档
+    response = set_document_active(
+        authorization,
+        knowledge_id,
+        old["document_id"],
+        False,
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+    assert result["data"]["id"] == old["document_id"]
+    assert result["data"]["is_active"] is False
+
+    # 第四步：重新查询，确认停用状态已经保存
+    response = get_document_detail(
+        authorization, knowledge_id, old["document_id"]
+    )
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+    assert result["data"]["id"] == old["document_id"]
+    assert result["data"]["is_active"] is False
+
+    # 第五步：用同一个问题检索，检查新版来源和内容
+    response = hit_test(authorization, knowledge_id, query)
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["code"] == 200
+
+    after_hits = result["data"]
+    assert isinstance(after_hits, list)
+    assert 1 <= len(after_hits) <= query["top_number"]
+
+    for hit in after_hits:
+        assert hit["knowledge_id"] == knowledge_id
+        assert hit["document_id"] == new["document_id"], (
+            "政策更新后，检索仍命中旧文档或其他文档"
+        )
+        assert hit["document_name"] == new["parsed"]["name"]
+        assert hit["is_active"] is True
+        assert hit["similarity"] >= query["similarity"]
+        assert old_text not in hit["content"]
+
+    assert any(
+        new_config["expected_text"] in hit["content"]
+        for hit in after_hits
+    ), "更新后的检索结果没有包含新保修期限"
+
+    print("政策更新校验通过：旧版退出检索，新版内容为24个月")

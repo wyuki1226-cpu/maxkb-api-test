@@ -23,3 +23,10 @@ retrieval:
   similarity: 0.6
   top_number: 5
   search_mode: "embedding"
+
+
+revision_document:
+  file_path: "testdata/warranty_v2.md"
+  expected_text: "24个月"
+  timeout: 120
+  interval: 2
