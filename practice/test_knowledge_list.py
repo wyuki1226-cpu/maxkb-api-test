@@ -99,7 +99,7 @@ def test_knowledge_pagination(authorization, page_size):
 
 
 def test_knowledge_documents(authorization):
-    
+
 
     # 第一步：查询知识库列表
     response = get_knowledge_list(authorization)
