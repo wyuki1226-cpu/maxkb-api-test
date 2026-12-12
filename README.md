@@ -1,6 +1,6 @@
 # 企业售后知识库与工单助手接口自动化测试
 
-[![API tests](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml/badge.svg?branch=codex%2Flearning-basics)](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml)
+[![API tests](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml)
 
 基于 Python、pytest、Requests 的个人测试开发项目，以 [MaxKB](https://github.com/1Panel-dev/MaxKB) 为被测系统，围绕保修政策问答、知识库更新、多轮会话和售后工单查询组织测试。
 
@@ -22,7 +22,7 @@
 
 本次验证环境为 Windows、Python 3.13、MaxKB v2.5.0 和 Docker Desktop。向量模型为 maxkb-embedding，聊天模型使用已配置的 OpenAI 兼容服务。
 
-1. 当前实操代码位于 `codex/learning-basics` 分支。
+1. 已验证的实操代码位于 `main` 分支。
 2. MaxKB、知识库、智能体、工单工具的配置见 [MaxKB 联调配置](docs/maxkb-setup.md)。
 3. Docker 工单服务的部署、地址与日志命令见 [工单服务说明](mock_server/README.md)。
 4. `practice/knowledge_cases.yaml` 保存业务参数与预期结果；智能体 ID、向量模型 ID 需要按实例调整。
@@ -32,7 +32,7 @@
 Windows PowerShell：
 
 ```powershell
-git clone --branch codex/learning-basics https://github.com/wyuki1226-cpu/maxkb-api-test.git
+git clone --branch main https://github.com/wyuki1226-cpu/maxkb-api-test.git
 cd maxkb-api-test
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
