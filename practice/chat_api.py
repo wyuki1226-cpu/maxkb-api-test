@@ -52,3 +52,15 @@ def ask_chat(
         return parse_sse(
             response.iter_lines(decode_unicode=True)
         )
+
+
+def get_chat_record(
+    authorization, application_id, chat_id, record_id
+):
+    return requests.get(
+        f"{ADMIN_URL}/workspace/default/application/"
+        f"{application_id}/chat/{chat_id}/"
+        f"chat_record/{record_id}",
+        headers={"Authorization": authorization},
+        timeout=15,
+    )
