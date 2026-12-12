@@ -65,3 +65,13 @@ chat:
             - "无法"
           not_match:
             - '\d+(?:\.\d+)?\s*(?:mAh|毫安时|Wh|瓦时)'
+
+
+ticket_tool:
+  question_template: "请查询工单 {{ ticket_id }} 的维修进度。"
+  function_name: "query_ticket"
+  ticket_id: "TK-1001"
+  expected:
+    product: "Aurora A1"
+    status: "repairing"
+    status_text: "维修中"
