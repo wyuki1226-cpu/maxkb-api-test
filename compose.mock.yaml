@@ -1,0 +1,18 @@
+name: maxkb-api-test
+
+services:
+  ticket-mock:
+    build:
+      context: ./mock_server
+    image: maxkb-api-test/ticket-mock:local
+    container_name: maxkb-ticket-mock
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9002:9001"
+    networks:
+      - study-tools
+
+networks:
+  study-tools:
+    name: maxkb-study-tools
+    external: true

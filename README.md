@@ -43,6 +43,8 @@ python3 -m venv .venv
 测试自动启动监听随机本地端口的工单 Mock，结束后关闭服务，不需要手动启动。
 如需单独调试工单接口：`python -m mock_server.app`，访问 `http://127.0.0.1:9001/tickets/TK-1001`。
 
+在 MaxKB 工具沙箱中联调工单服务时，使用[独立 Docker 工单服务](mock_server/README.md)，通过 `http://ticket-mock:9001` 访问。部署配置和启动命令见该文档。
+
 ## 目录
 
 ```text
