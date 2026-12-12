@@ -15,6 +15,7 @@ from practice.knowledge_api import (
 )
 from uuid import uuid4
 from practice.waiting import wait_document_ready
+from practice.database_reader import read_document_from_db
 
 import yaml
 import requests
@@ -401,3 +402,44 @@ def test_policy_revision(authorization, uploaded_document):
     ), "更新后的检索结果没有包含新保修期限"
 
     print("政策更新校验通过：旧版退出检索，新版内容为24个月")
+
+
+def test_document_database(uploaded_document):
+    data = uploaded_document
+    api_document = data["document"]
+
+    # 用本次上传返回的文档 ID 查询数据库
+    saved = read_document_from_db(data["document_id"])
+
+    db_document = saved["document"]
+    assert db_document is not None, (
+        "数据库未找到本次上传的文档"
+    )
+
+    # 对照接口响应与数据库中的文档字段
+    for field in (
+        "id", "knowledge_id", "name", "status", "is_active"
+    ):
+        assert db_document[field] == api_document[field], (
+            f"接口与数据库不一致，字段：{field}"
+        )
+
+    # 检查分段数量和归属
+    paragraphs = saved["paragraphs"]
+    assert paragraphs, "数据库中没有文档分段"
+    assert len(paragraphs) == api_document["paragraph_count"]
+
+    for paragraph in paragraphs:
+        assert paragraph["document_id"] == data["document_id"]
+        assert paragraph["knowledge_id"] == data["knowledge_id"]
+
+    # 检查正文确实保存到了数据库
+    saved_text = "\n".join(
+        paragraph["content"] for paragraph in paragraphs
+    )
+    expected_text = TEST_DATA["upload_document"]["expected_text"]
+    assert expected_text in saved_text, (
+        f"数据库分段中没有找到：{expected_text}"
+    )
+
+    print("数据库校验通过：文档字段、分段数量及正文一致")
