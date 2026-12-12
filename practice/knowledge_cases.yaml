@@ -1,0 +1,118 @@
+page_sizes:
+  - 1
+  - 5
+  - 10
+  - 30
+
+knowledge_template:
+  name: "接口自动化"
+  folder_id: "default"
+  desc: "自动化用例创建并清理的临时知识库"
+  embedding_model_id: "42f63a3d-427e-11ef-b3ec-a8a1595801ab"
+
+
+upload_document:
+  file_path: "testdata/warranty_v1.md"
+  expected_text: "12个月"
+  timeout: 120
+  interval: 2
+
+
+retrieval:
+  query_text: "Aurora A1 的保修期是多久？"
+  similarity: 0.6
+  top_number: 5
+  search_mode: "embedding"
+
+
+revision_document:
+  file_path: "testdata/warranty_v2.md"
+  expected_text: "24个月"
+  timeout: 120
+  interval: 2
+
+
+chat:
+  application_id: "01a26405-880a-7841-b651-730f6503fd0e"
+  read_timeout: 180
+
+  scenarios:
+    - name: "warranty"
+      steps:
+        - question: "Aurora A1 的保修期是多久？"
+          contains:
+            - "Aurora A1"
+            - "12个月"
+          not_contains:
+            - "24个月"
+
+    - name: "follow_up"
+      steps:
+        - question: "Aurora A1 的保修期是多久？"
+          contains:
+            - "Aurora A1"
+            - "12个月"
+
+        - question: "那我要怎么申请维修？请说明产品型号和办理方式。"
+          contains:
+            - "Aurora A1"
+            - "工单"
+
+    - name: "no_answer"
+      steps:
+        - question: "Aurora A9 的电池容量是多少？"
+          contains:
+            - "无法"
+          not_match:
+            - '\d+(?:\.\d+)?\s*(?:mAh|毫安时|Wh|瓦时)'
+
+
+ticket_tool:
+  question_template: "请查询工单 {{ ticket_id }} 的维修进度。"
+  function_name: "query_ticket"
+
+  cases:
+    - name: "success"
+      ticket_id: "TK-1001"
+      expected_calls: 1
+      expected_output:
+        ok: true
+        ticket_id: "TK-1001"
+        product: "Aurora A1"
+        status: "repairing"
+        status_text: "维修中"
+      contains: ["TK-1001", "Aurora A1", "维修中"]
+
+    - name: "not_found"
+      ticket_id: "TK-MISSING"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "ticket_not_found"
+      contains_any: ["未找到", "不存在", "查不到", "没有找到", "核对"]
+      not_contains: ["维修中"]
+
+    - name: "service_error"
+      ticket_id: "TK-500"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "service_unavailable"
+      contains_any: ["不可用", "暂时无法", "查询失败", "服务异常", "稍后"]
+      not_contains: ["维修中"]
+
+    - name: "missing_ticket_id"
+      question: "帮我查一下维修进度。"
+      expected_calls: 0
+      contains_any: ["工单号", "工单编号"]
+      not_match:
+        - '\bTK-[A-Z0-9]+\b'
+
+    - name: "timeout"
+      ticket_id: "TK-TIMEOUT"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "timeout"
+      contains_any: ["超时", "稍后重试", "稍后再试"]
+      not_contains: ["维修中"]
