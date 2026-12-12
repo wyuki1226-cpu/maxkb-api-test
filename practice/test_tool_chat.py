@@ -1,5 +1,7 @@
 from pathlib import Path
+import re
 
+import pytest
 import yaml
 
 from core.engine import render
@@ -13,8 +15,13 @@ CHAT = DATA["chat"]
 TOOL = DATA["ticket_tool"]
 
 
-def test_ticket_tool_success(authorization):
-    # 第一步：创建独立会话
+@pytest.mark.parametrize(
+    "case",
+    TOOL["cases"],
+    ids=lambda case: case["name"],
+)
+def test_ticket_tool_cases(authorization, case):
+    # 每个场景使用独立会话
     response = open_chat(
         authorization, CHAT["application_id"]
     )
@@ -22,16 +29,18 @@ def test_ticket_tool_success(authorization):
 
     body = response.json()
     assert body["code"] == 200
-
     chat_id = body["data"]
     assert isinstance(chat_id, str) and chat_id
 
-    # 第二步：使用模板生成问题
-    question = render(
-        TOOL["question_template"],
-        {"ticket_id": TOOL["ticket_id"]},
-    )
-    print(f"问题：{question}")
+    if "question" in case:
+        question = case["question"]
+    else:
+        question = render(
+            TOOL["question_template"],
+            {"ticket_id": case["ticket_id"]},
+        )
+
+    print(f"\n[{case['name']}] 问题：{question}")
 
     result = ask_chat(
         authorization,
@@ -47,7 +56,6 @@ def test_ticket_tool_success(authorization):
     )
     assert events[-1].get("is_end") is True
 
-    # 第三步：拆分工具执行过程与最终回答
     parsed = split_tool_trace(result["answer"])
     calls = parsed["calls"]
     answer = parsed["answer"]
@@ -55,37 +63,55 @@ def test_ticket_tool_success(authorization):
     print(f"工具调用记录：{calls}")
     print(f"最终回答：{answer}")
 
-    assert len(calls) == 1, (
-        "应调用一次工具，请确认已开启“输出执行过程”"
+    # 检查是否应该调用工具，以及调用次数
+    assert len(calls) == case["expected_calls"], (
+        f"工具调用次数异常：预期 {case['expected_calls']}，"
+        f"实际 {len(calls)}"
     )
 
-    # 第四步：检查函数、参数与工具输出
-    call = calls[0]
-    assert call["name"] == TOOL["function_name"]
-    assert call["input"] == {
-        "ticket_id": TOOL["ticket_id"]
-    }
-
-    output = call["output"]
-    assert output["ok"] is True
-    assert output["ticket_id"] == TOOL["ticket_id"]
-
-    for field, expected in TOOL["expected"].items():
-        assert output[field] == expected, (
-            f"工具输出不符合预期，字段：{field}"
+    if case["expected_calls"] == 0:
+        assert "Called MCP Tool:" not in result["answer"], (
+            "缺少工单号时出现了工具调用标记"
         )
 
-    # 第五步：单独检查最终回答
-    assert answer.strip(), "工具调用后没有生成最终回答"
+    # 检查调用参数和结构化返回值
+    for call in calls:
+        assert call["name"] == TOOL["function_name"]
+        assert call["input"] == {
+            "ticket_id": case["ticket_id"]
+        }
+
+        for field, expected in case["expected_output"].items():
+            actual = call["output"][field]
+            assert (
+                type(actual) is type(expected)
+                and actual == expected
+            ), f"工具输出不符合预期，字段：{field}"
+
+    # 单独检查最终回答
+    assert answer.strip(), "没有生成最终回答"
     compact_answer = "".join(answer.split())
 
-    for expected in (
-        TOOL["ticket_id"],
-        TOOL["expected"]["product"],
-        TOOL["expected"]["status_text"],
-    ):
+    for expected in case.get("contains", []):
         assert "".join(expected.split()) in compact_answer, (
             f"最终回答缺少：{expected}"
         )
 
-    print("工单查询通过：函数、参数、返回值和最终回答正确")
+    alternatives = case.get("contains_any", [])
+    if alternatives:
+        assert any(
+            "".join(word.split()) in compact_answer
+            for word in alternatives
+        ), f"最终回答未包含预期表述之一：{alternatives}"
+
+    for unexpected in case.get("not_contains", []):
+        assert "".join(unexpected.split()) not in compact_answer, (
+            f"最终回答出现不应提供的内容：{unexpected}"
+        )
+
+    for pattern in case.get("not_match", []):
+        assert re.search(
+            pattern, answer, flags=re.IGNORECASE
+        ) is None, f"最终回答出现不应提供的编号：{answer}"
+
+    print(f"工单场景校验通过：{case['name']}")

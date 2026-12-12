@@ -70,8 +70,40 @@ chat:
 ticket_tool:
   question_template: "请查询工单 {{ ticket_id }} 的维修进度。"
   function_name: "query_ticket"
-  ticket_id: "TK-1001"
-  expected:
-    product: "Aurora A1"
-    status: "repairing"
-    status_text: "维修中"
+
+  cases:
+    - name: "success"
+      ticket_id: "TK-1001"
+      expected_calls: 1
+      expected_output:
+        ok: true
+        ticket_id: "TK-1001"
+        product: "Aurora A1"
+        status: "repairing"
+        status_text: "维修中"
+      contains: ["TK-1001", "Aurora A1", "维修中"]
+
+    - name: "not_found"
+      ticket_id: "TK-MISSING"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "ticket_not_found"
+      contains_any: ["未找到", "不存在", "查不到", "没有找到", "核对"]
+      not_contains: ["维修中"]
+
+    - name: "service_error"
+      ticket_id: "TK-500"
+      expected_calls: 1
+      expected_output:
+        ok: false
+        error: "service_unavailable"
+      contains_any: ["不可用", "暂时无法", "查询失败", "服务异常", "稍后"]
+      not_contains: ["维修中"]
+
+    - name: "missing_ticket_id"
+      question: "帮我查一下维修进度。"
+      expected_calls: 0
+      contains_any: ["工单号", "工单编号"]
+      not_match:
+        - '\bTK-[A-Z0-9]+\b'
