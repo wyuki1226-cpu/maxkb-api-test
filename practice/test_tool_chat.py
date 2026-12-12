@@ -8,6 +8,9 @@ from core.engine import render
 from practice.chat_api import open_chat, ask_chat
 from practice.tool_trace import split_tool_trace
 
+import json
+import allure
+
 
 DATA_FILE = Path(__file__).with_name("knowledge_cases.yaml")
 DATA = yaml.safe_load(DATA_FILE.read_text(encoding="utf-8"))
@@ -57,6 +60,11 @@ def test_ticket_tool_cases(authorization, case):
     assert events[-1].get("is_end") is True
 
     parsed = split_tool_trace(result["answer"])
+    allure.attach(
+        json.dumps(parsed, ensure_ascii=False, indent=2),
+        name="工具调用与最终回答",
+        attachment_type=allure.attachment_type.JSON,
+    )
     calls = parsed["calls"]
     answer = parsed["answer"]
 

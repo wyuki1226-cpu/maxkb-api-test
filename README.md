@@ -1,121 +1,122 @@
 # 企业售后知识库与工单助手接口自动化测试
 
-[![API tests](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml/badge.svg)](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml)
+[![API tests](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml/badge.svg?branch=codex%2Flearning-basics)](https://github.com/wyuki1226-cpu/maxkb-api-test/actions/workflows/tests.yml)
 
-基于 Python、pytest、Requests 的个人测试开发项目，以 [MaxKB](https://github.com/1Panel-dev/MaxKB) 为被测系统，围绕产品保修政策问答、资料更新、多轮会话与售后工单查询组织测试。
+基于 Python、pytest、Requests 的个人测试开发项目，以 [MaxKB](https://github.com/1Panel-dev/MaxKB) 为被测系统，围绕保修政策问答、知识库更新、多轮会话和售后工单查询组织测试。
 
-## 当前实现与验证范围
+## 已验证范围
 
-| 能力 | 实现 | 验证状态 |
-|---|---|---|
-| 分层请求封装、YAML 参数化、JSONPath 提取、Jinja2 变量替换 | `core/engine.py` | 本地通过 |
-| 失败后的资源清理、轮询超时、敏感字段脱敏 | `core/engine.py` | 本地通过 |
-| SSE 聚合、结束检测、错误及空回答检测 | `core/sse.py` | 合成协议事件测试通过 |
-| 工单成功、缺参、不存在、500、HTTP 超时 | Flask Mock + YAML | 本地真实 HTTP 测试通过 |
-| MaxKB 文档上传、向量化轮询、停用旧文档、会话问答 | `api/maxkb.py`、`tests/test_live.py` | 已编写；尚未连接真实 MaxKB 验证 |
-| PostgreSQL 文档及分段校验 | `core/database.py` | 已编写；需真实测试库验证 |
-| 多轮追问、无答案、会话隔离、政策版本更新 | YAML + live tests | 尚未执行真实模型回归 |
-| MaxKB 工具调用参数、缺参追问和异常兜底的端到端验证 | 当前仅有外部工单 Mock | 待配置工作流并补充端到端断言 |
-| GitHub Actions、Allure 结果及 HTML 归档 | workflow | 以 Actions 最新运行记录为准 |
+**2026-12-12 本地完整业务回归：`practice/` 中 20 条用例全部通过，pytest 汇总为 `20 passed in 613.69s`。** 同一轮 Allure 报告记录 20 条通过、0 条失败。运行由维护者在本机完成，详见[本次验收记录](docs/validation-2026-12-12.md)。
 
-首次本地验证：**20 passed，4 skipped**。跳过的是未配置真实环境的集成测试。Mock 只模拟外部工单服务，不模拟 MaxKB，也不能据此宣称模型问答或知识检索正确。
+| 业务范围 | 用例数 | 已验证内容 |
+|---|---:|---|
+| 知识库与文档 | 11 | 列表、四组分页参数、接口关联、临时知识库创建与清理、上传解析、向量化轮询、检索来源、政策版本更新、PostgreSQL 文档及分段校验 |
+| 智能体问答与会话 | 4 | 单轮保修问答、多轮维修追问、知识库无答案拒答、模型历史消息的会话隔离 |
+| 工单工具端到端 | 5 | 正常查询、工单不存在、服务故障、缺号追问且不调用工具、读取超时兜底 |
 
-## 快速运行（无需模型 API）
+问答和工单用例使用真实 MaxKB 与已配置的聊天模型；Flask Mock 提供虚构的外部工单数据。工具用例分别检查函数名、输入参数、结构化返回值与最终回答，执行过程与最终回答分开断言。问答内容采用关键事实、允许表述和正则规则检查。
 
-Python 3.13。Windows PowerShell：
+另有 `tests/test_framework.py` 中的 **20 条框架与 Mock 检查**，覆盖 JSONPath、Jinja2、SSE 协议、变量校验、资源清理和 HTTP 异常。它们与上述 20 条业务用例分别运行和记录；GitHub Actions 默认执行这套快速检查。
+
+## 环境与配置
+
+本次验证环境为 Windows、Python 3.13、MaxKB v2.5.0 和 Docker Desktop。向量模型为 maxkb-embedding，聊天模型使用已配置的 OpenAI 兼容服务。
+
+1. 当前实操代码位于 `codex/learning-basics` 分支。
+2. MaxKB、知识库、智能体、工单工具的配置见 [MaxKB 联调配置](docs/maxkb-setup.md)。
+3. Docker 工单服务的部署、地址与日志命令见 [工单服务说明](mock_server/README.md)。
+4. `practice/knowledge_cases.yaml` 保存业务参数与预期结果；智能体 ID、向量模型 ID 需要按实例调整。
+
+## 安装与快速检查
+
+Windows PowerShell：
 
 ```powershell
-git clone https://github.com/wyuki1226-cpu/maxkb-api-test.git
+git clone --branch codex/learning-basics https://github.com/wyuki1226-cpu/maxkb-api-test.git
 cd maxkb-api-test
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pytest -m "not live" --alluredir reports/allure-results
+.\.venv\Scripts\python.exe -m pytest tests/test_framework.py -q
 ```
 
-Linux / macOS：
+快速检查会启动随机本地端口的工单 Mock，结束后关闭服务。
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pytest -m 'not live' --alluredir reports/allure-results
+Linux/macOS 可使用 `python3` 创建虚拟环境，并将命令中的解释器路径改为 `.venv/bin/python`。当前业务套件的数据库适配通过 Docker 访问名为 `maxkb-study` 的容器。
+
+## 真实业务回归
+
+日常修改优先运行相关单条用例或模块。完整回归会调用聊天模型，按需执行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest practice -v -s --tb=short --alluredir=reports/practice-allure-results --clean-alluredir
 ```
 
-测试自动启动监听随机本地端口的工单 Mock，结束后关闭服务，不需要手动启动。
-如需单独调试工单接口：`python -m mock_server.app`，访问 `http://127.0.0.1:9001/tickets/TK-1001`。
+在本机终端输入 MaxKB 账号和密码，本次进程内复用鉴权凭据。`--clean-alluredir` 只清理指定结果目录，避免混入旧运行的统计。
 
-在 MaxKB 工具沙箱中联调工单服务时，使用[独立 Docker 工单服务](mock_server/README.md)，通过 `http://ticket-mock:9001` 访问。部署配置和启动命令见该文档。
+单独运行一个工单场景：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest practice/test_tool_chat.py -k timeout -v -s --tb=short
+```
+
+临时知识库使用唯一名称，并通过 fixture 在结束时清理。上传和检索用例动态提取资源 ID；政策更新用例验证停用 v1 后，仅命中 v2 的 24 个月内容。PostgreSQL 使用只读连接检查接口结果、文档归属、分段数量和正文。
+
+会话隔离同时检查 A 第二轮携带自己的上一轮问答、B 首轮没有历史问答。工单故障场景验证工具返回的业务错误和最终解释；缺号场景要求先追问且零次调用。
 
 ## 目录
 
 ```text
-api/maxkb.py              MaxKB 管理端与应用端接口适配
-core/engine.py            YAML 加载、参数化数据处理、请求、断言、清理
-core/sse.py               SSE 事件解析与完整性检查
-core/database.py          PostgreSQL 只读查询
-cases/                    工单用例与问答场景
-mock_server/              外部工单模拟服务
-testdata/                 虚构产品政策 v1、v2
-tests/test_framework.py   无外部依赖的框架和 Mock 测试
-tests/test_live.py        显式配置后执行的集成回归
-.github/workflows/        自动冒烟、手动真实环境回归、Allure HTML
+practice/knowledge_api.py       已联调的知识库管理接口
+practice/chat_api.py            管理端调试会话、SSE 响应与报告附件
+practice/conftest.py            本地交互登录，运行期间复用凭据
+practice/waiting.py             向量化状态检查与有限轮询
+practice/database_reader.py     容器内 PostgreSQL 只读查询
+practice/tool_trace.py          工具输入、输出与最终回答的拆分
+practice/test_*.py              当前验收的 20 条真实联调用例
+practice/knowledge_cases.yaml   场景数据及预期结果
+tool_scripts/query_ticket.py    MaxKB 中已验证的工单工具代码快照
+core/engine.py                  YAML、JSONPath、Jinja2、通用断言及清理
+core/sse.py                     SSE 事件解析与完整性检查
+cases/                          初始框架的工单与问答场景
+mock_server/                    Flask 工单服务与 Docker 构建文件
+compose.mock.yaml               工单容器及本机浏览器端口配置
+testdata/                       虚构保修政策 v1、v2
+tests/test_framework.py         框架与 Mock 检查
+api/maxkb.py                    初始应用端适配模板
+tests/test_live.py              初始应用端集成模板，未纳入本次验收
+docs/                           联调配置、提示词快照和验收记录
+.github/workflows/tests.yml     GitHub Actions 与报告归档
 ```
 
-## YAML 场景示例
+`api/maxkb.py`、`core/database.py` 与 `tests/test_live.py` 保留初始的应用端/API Key 适配示例，未作为这次 20 条业务用例的验收入口。当前已验证的接口和数据库实现位于 `practice/`。
 
-```yaml
-- name: 工单查询成功
-  steps:
-    - path: /tickets/TK-1001
-      assert:
-        - {path: '$.status', value: repairing}
-      extract: {ticket_id: '$.ticket_id'}
-    - path: '/tickets/{{ ticket_id }}'
-```
+## Allure 报告
 
-每个场景有独立变量上下文。提取规则必须命中唯一值；未定义变量立即失败。创建资源的步骤可配置 `cleanup`，框架按逆序清理，即使后续断言失败也执行。当前执行器不支持通过 YAML 执行任意 Python 代码。
+业务结果保存在 `reports/practice-allure-results`。附件包含每轮对话请求、SSE 原始响应、拼接后的响应正文，以及工具用例的结构化调用记录和最终回答。流式读取中断时保留已收到的片段。
 
-## 接入真实 MaxKB
-
-接口适配参考 **MaxKB v2.5.0** 的源代码，尚未完成真实实例联调。管理端路径 `/admin/api/workspace/...` 与应用端路径 `/chat/api/...` 应对照自己实例的 Swagger 核实；不同版本不保证兼容。
-
-1. 部署对应版本的 MaxKB，配置自己的聊天模型和向量模型。
-2. 创建专用测试知识库及绑定它的问答应用，发布应用并生成应用 API Key。提示词应要求引用资料标题、无资料时说明无法回答。
-3. 从测试管理员会话获取管理端 Token。管理端 Token 与应用 API Key 分别配置。
-4. 使用空的专用测试知识库执行资料更新测试。普通问答场景需要先导入 `testdata/warranty_v2.md`；更新测试需要空知识库，避免已有副本影响旧资料停用校验，因此两组分开运行。
-5. 在 PowerShell 设置环境变量（`.env.example` 仅是示例，程序不会自动加载）：
+复用已有结果生成报告，无需重新运行用例。安装 Java 17 并设置当前终端的 `JAVA_HOME` 后：
 
 ```powershell
-$env:MAXKB_BASE_URL="http://localhost:8080"
-$env:MAXKB_CHAT_KEY="填入应用 API Key"
-$env:MAXKB_ADMIN_TOKEN="填入管理端 Token"
-$env:MAXKB_KNOWLEDGE_ID="专用测试知识库 ID"
-$env:MAXKB_WORKSPACE="default"
-$env:MAXKB_ALLOW_WRITES="1"
-$env:MAXKB_DB_DSN="postgresql://测试只读用户:密码@localhost:5432/maxkb"
-.\.venv\Scripts\python.exe -m pytest tests/test_live.py -k document_revision
+npx.cmd --yes allure-commandline@2.34.1 serve reports/practice-allure-results --host 127.0.0.1
 ```
 
-普通问答和隔离测试：准备 v2 资料后，执行 `pytest tests/test_live.py -k "not document_revision"`。
-当前问答断言是关键事实和资料标题的规则检查，不等同于语义质量评分，也没有宣称回答准确率。不同模型措辞可能导致规则失败，需要查看回答证据、人工复核后调整。
+生成固定目录中的 HTML 报告：
 
-工单 Mock 后续接入 MaxKB 工作流时，服务地址必须从 MaxKB 容器可达；本机 `127.0.0.1` 不能直接当作另一容器的服务地址。工具参数和节点执行轨迹的端到端采集尚待实现。
+```powershell
+npx.cmd --yes allure-commandline@2.34.1 generate reports/practice-allure-results --clean -o reports/practice-allure-report
+npx.cmd --yes allure-commandline@2.34.1 open reports/practice-allure-report --host 127.0.0.1
+```
 
-## 报告与 CI
+本地 `reports/` 目录已被 Git 忽略。验收摘要记录在 `docs/`。
 
-每次 push / pull request 执行框架与 Mock 冒烟。Actions 手动运行可选择 live，当前执行资料更新链路（普通问答集单独运行），需要配置 `MAXKB_BASE_URL`、`MAXKB_CHAT_KEY`、`MAXKB_ADMIN_TOKEN`、`MAXKB_KNOWLEDGE_ID`、`MAXKB_DB_DSN` 五个 repository secrets，且运行器必须能访问该测试环境。不要将本机 localhost 填到 GitHub 托管运行器。
+## GitHub Actions 的范围
 
-Allure HTML 在 Actions 的 `test-reports` artifact 中，下载后使用本地 HTTP 服务打开。运行失败时也保留结果；密钥、真实企业资料和本地报告不提交到仓库。
+每次 push / pull request，现有 workflow 默认执行 `tests/` 中的非 `live` 框架与 Mock 用例，并生成 `test-reports` artifact。托管运行器的默认流程不执行本机 `practice/` 中需要交互登录、Docker 和模型服务的业务回归。
 
-## 设计取舍
+workflow 中保留的手动 `live` 入口对应初始 `tests/test_live.py` 应用端模板，需要另行配置可达的服务地址、应用 API Key、管理凭据和数据库连接。它未纳入本次 20 条业务验收，也不代表这些业务用例已在 CI 执行。
 
-- 参数和用例外置 YAML，复杂业务仍用 Python 表达，便于调试。
-- 不对业务写请求做自动重试，避免重试造成重复创建。
-- 异步状态采用有限轮询；失败或取消状态立即报错。
-- 接口结果与数据库交叉验证，数据库连接启用只读模式。
-- CI 默认运行可重复的框架/Mock 测试，真实模型回归显式触发，控制环境依赖和调用成本。
+## 来源与贡献
 
-## 来源与贡献范围
+本项目是独立测试项目，MaxKB 为外部开源被测系统。框架和实操代码在 AI 辅助下迭代，维护者在本机部署 MaxKB、配置知识库和工具，并完成上述真实联调。仓库保留分层封装、业务数据、已验证工具代码与提示词，以及现有运行结果的验收摘要。
 
-本仓库是独立的测试框架，不包含 MaxKB 服务端源码。MaxKB 为外部开源被测系统，本项目未声称开发其知识库或 Agent 引擎。框架代码由 AI 辅助生成并通过本地测试，维护者需要继续完成真实环境联调与业务验证。
-
-接口参考：[文档路由](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/knowledge/urls.py)、[应用路由](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/chat/urls.py)、[状态与数据模型](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/knowledge/models/knowledge.py)。
+接口参考：[文档路由](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/knowledge/urls.py)、[调试对话路由](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/application/urls.py)、[状态模型](https://github.com/1Panel-dev/MaxKB/blob/v2.5.0/apps/knowledge/models/knowledge.py)。

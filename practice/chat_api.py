@@ -1,6 +1,8 @@
 import requests
 
 from core.sse import parse_sse
+import json
+import allure
 
 
 ADMIN_URL = "http://localhost:8080/admin/api"
@@ -30,6 +32,17 @@ def ask_chat(
         "form_data": {},
     }
 
+
+    allure.attach(
+        json.dumps(
+            {"chat_id": chat_id, **payload},
+            ensure_ascii=False,
+            indent=2,
+        ),
+        name="对话请求",
+        attachment_type=allure.attachment_type.JSON,
+    )
+
     with requests.post(
         f"{ADMIN_URL}/chat_message/{chat_id}",
         json=payload,
@@ -49,9 +62,28 @@ def ask_chat(
         )
 
         response.encoding = "utf-8"
-        return parse_sse(
-            response.iter_lines(decode_unicode=True)
+        lines = []
+
+        try:
+            for line in response.iter_lines(
+                decode_unicode=True
+            ):
+                lines.append(line)
+        finally:
+            allure.attach(
+                "\n".join(lines),
+                name="SSE 原始响应",
+                attachment_type=allure.attachment_type.TEXT,
+            )
+
+        result = parse_sse(lines)
+
+        allure.attach(
+            result["answer"],
+            name="拼接后的响应正文",
+            attachment_type=allure.attachment_type.TEXT,
         )
+        return result
 
 
 def get_chat_record(
